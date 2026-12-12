@@ -1,0 +1,9 @@
+node_modules/
+dist/
+target/
+*.sqlite*
+*.db*
+ledger-backup*.json
+.env*
+.DS_Store
+.toolchain/
