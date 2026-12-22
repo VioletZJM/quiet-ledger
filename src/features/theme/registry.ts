@@ -28,7 +28,7 @@ registerTheme({
   shortLabel: '夜雪',
   icon: '☾',
   colorScheme: 'dark',
-  surfaceBg: '#0e1624',
+  surfaceBg: '#070b12',
   effect: {
     kind: 'snow',
     density: 1 / 14500,
@@ -39,25 +39,5 @@ registerTheme({
     crystalRatio: 0.14,
     colors: ['rgba(235, 245, 255, 0.92)', 'rgba(205, 228, 252, 0.72)', 'rgba(176, 212, 248, 0.52)'],
     crystalColor: 'rgba(222, 239, 255, 0.85)',
-  },
-})
-
-registerTheme({
-  id: 'winter-light',
-  label: '晨雪 · 浅色霜雪',
-  shortLabel: '晨雪',
-  icon: '☀',
-  colorScheme: 'light',
-  surfaceBg: '#e9f0f7',
-  effect: {
-    kind: 'snow',
-    density: 1 / 15500,
-    minParticles: 44,
-    maxParticles: 86,
-    speedScale: 0.92,
-    driftScale: 0.95,
-    crystalRatio: 0.16,
-    colors: ['rgba(255, 255, 255, 0.96)', 'rgba(220, 235, 250, 0.86)', 'rgba(164, 198, 230, 0.68)'],
-    crystalColor: 'rgba(140, 182, 222, 0.78)',
   },
 })

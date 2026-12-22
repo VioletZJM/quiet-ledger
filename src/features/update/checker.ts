@@ -4,7 +4,7 @@ import { isDesktop } from '../../data/store'
 export const REPO_RELEASES_URL = 'https://github.com/VioletZJM/quiet-ledger/releases'
 export const RELEASES_API_URL = 'https://api.github.com/repos/VioletZJM/quiet-ledger/releases/latest'
 
-export const APP_VERSION: string = typeof __APP_VERSION__ === 'string' ? __APP_VERSION__ : '0.2.0'
+export const APP_VERSION: string = typeof __APP_VERSION__ === 'string' ? __APP_VERSION__ : '0.3.0'
 
 export interface ReleaseAsset {
   name: string

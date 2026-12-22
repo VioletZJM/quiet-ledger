@@ -4,11 +4,12 @@ import { accounts, amountText, dateKey, localToday, money, monthDays, totals, ty
 import type { Store } from '../../data/store'
 import SnowOverlay from '../theme/SnowOverlay.vue'
 import SnowCap from '../theme/SnowCap.vue'
+import FrostFrame from '../theme/FrostFrame.vue'
 import { useTheme } from '../theme/useTheme'
 import UpdateModal from '../update/UpdateModal.vue'
 import { APP_VERSION, checkForUpdate, type UpdateCheckResult } from '../update/checker'
 const props=defineProps<{store:Store;now?:Date;preview?:boolean}>()
-const { currentTheme, effectsEnabled, cycleTheme, toggleEffects } = useTheme()
+const { themes, currentTheme, effectsEnabled, cycleTheme, toggleEffects } = useTheme()
 const updateOpen=ref(false), updateChecking=ref(false), updateResult=ref<UpdateCheckResult|null>(null)
 async function runUpdateCheck(){
   updateOpen.value=true
@@ -130,7 +131,7 @@ async function restore(){
     <div class="title"><h1>记账本</h1><span class="version-badge" data-testid="app-version">v{{ APP_VERSION }}</span><span v-if="preview" class="preview">浏览器预览 · 不保存真实账</span></div>
     <div class="toolbar">
       <div class="theme-controls" role="group" aria-label="外观主题">
-        <button type="button" class="theme-chip" data-testid="theme-toggle" :title="`切换主题（当前：${currentTheme.label}）`" @click="cycleTheme">{{ currentTheme.icon }} {{ currentTheme.shortLabel }}</button>
+        <button v-if="themes.length > 1" type="button" class="theme-chip" data-testid="theme-toggle" :title="`切换主题（当前：${currentTheme.label}）`" @click="cycleTheme">{{ currentTheme.icon }} {{ currentTheme.shortLabel }}</button>
         <button v-if="currentTheme.effect.kind !== 'none'" type="button" class="theme-chip" data-testid="effects-toggle" :aria-pressed="effectsEnabled" :title="effectsEnabled ? '隐藏飘雪特效' : '开启飘雪特效'" @click="toggleEffects">❄ {{ effectsEnabled ? '飘雪' : '关雪' }}</button>
       </div>
       <span class="tool-divider" aria-hidden="true"></span>
@@ -140,6 +141,7 @@ async function restore(){
   </header>
   <main class="layout">
     <section class="panel calendar" aria-label="月历">
+      <FrostFrame :seed="1" />
       <SnowCap variant="wide" />
       <div class="calendar-bar">
         <button aria-label="上个月" :disabled="busy" @click="shift(-1)">‹ 上个月</button>
@@ -157,6 +159,7 @@ async function restore(){
     </section>
     <aside class="sidebar">
       <section class="panel daily">
+        <FrostFrame :seed="2" />
         <SnowCap />
         <h2>{{ selectedHeading }}</h2>
         <p class="total">当日支出 <strong>{{ money(selectedTotal) }}</strong></p>
@@ -170,6 +173,7 @@ async function restore(){
         </ul>
       </section>
       <section class="panel compose">
+        <FrostFrame :seed="3" />
         <SnowCap />
         <form @submit.prevent="submit">
           <div class="segments" aria-label="流水类型"><button v-for="(label,kind) in types" :key="kind" type="button" :disabled="!active" :aria-pressed="draft.type===kind" @click="draft.type=kind as Kind">{{ label }}</button></div>
@@ -183,7 +187,7 @@ async function restore(){
         <p v-if="issue" class="error" role="alert">{{ issue }}</p>
         <p v-if="notice" class="notice" role="status">{{ notice }}</p>
       </section>
-      <section class="panel check"><SnowCap variant="slim" /><button data-testid="done" :disabled="!active||selected>today" :aria-pressed="isDone" @click="mark">{{ isDone?'✓ 已对账 · 撤销标记':'今天记完了' }}</button></section>
+      <section class="panel check"><FrostFrame :seed="4" compact /><SnowCap variant="slim" /><button data-testid="done" :disabled="!active||selected>today" :aria-pressed="isDone" @click="mark">{{ isDone?'✓ 已对账 · 撤销标记':'今天记完了' }}</button></section>
     </aside>
   </main>
   <UpdateModal v-if="updateOpen" :checking="updateChecking" :result="updateResult" @close="updateOpen=false" @recheck="runUpdateCheck" />
