@@ -2,7 +2,11 @@
 import { computed, nextTick, onMounted, reactive, ref } from 'vue'
 import { accounts, amountText, dateKey, localToday, money, monthDays, totals, types, validateDraft, type Draft, type Entry, type Kind, type Snapshot } from '../../domain/ledger'
 import type { Store } from '../../data/store'
+import SnowOverlay from '../theme/SnowOverlay.vue'
+import SnowCap from '../theme/SnowCap.vue'
+import { useTheme } from '../theme/useTheme'
 const props=defineProps<{store:Store;now?:Date;preview?:boolean}>()
+const { currentTheme, effectsEnabled, cycleTheme, toggleEffects } = useTheme()
 const today=localToday(props.now)
 const [initialYear,initialMonth]=today.split('-').map(Number)
 const year=ref(initialYear), month=ref(initialMonth), selected=ref(today)
@@ -111,12 +115,21 @@ async function restore(){
 </script>
 
 <template>
+  <SnowOverlay v-if="currentTheme.effect.kind === 'snow'" :enabled="effectsEnabled" :config="currentTheme.effect" />
   <header class="app-header">
     <div class="title"><h1>记账本</h1><span v-if="preview" class="preview">浏览器预览 · 不保存真实账</span></div>
-    <div class="toolbar"><button :disabled="!active||preview" @click="exportBackup">导出备份</button><button :disabled="!active||preview" @click="fileInput?.click()">恢复备份</button><input ref="fileInput" type="file" accept=".json,application/json" hidden @change="chooseFile"></div>
+    <div class="toolbar">
+      <div class="theme-controls" role="group" aria-label="外观主题">
+        <button type="button" class="theme-chip" data-testid="theme-toggle" :title="`切换主题（当前：${currentTheme.label}）`" @click="cycleTheme">{{ currentTheme.icon }} {{ currentTheme.shortLabel }}</button>
+        <button v-if="currentTheme.effect.kind !== 'none'" type="button" class="theme-chip" data-testid="effects-toggle" :aria-pressed="effectsEnabled" :title="effectsEnabled ? '隐藏飘雪特效' : '开启飘雪特效'" @click="toggleEffects">❄ {{ effectsEnabled ? '飘雪' : '关雪' }}</button>
+      </div>
+      <span class="tool-divider" aria-hidden="true"></span>
+      <button :disabled="!active||preview" @click="exportBackup">导出备份</button><button :disabled="!active||preview" @click="fileInput?.click()">恢复备份</button><input ref="fileInput" type="file" accept=".json,application/json" hidden @change="chooseFile">
+    </div>
   </header>
   <main class="layout">
     <section class="panel calendar" aria-label="月历">
+      <SnowCap variant="wide" />
       <div class="calendar-bar">
         <button aria-label="上个月" :disabled="busy" @click="shift(-1)">‹ 上个月</button>
         <h2>{{ year }} 年 {{ month }} 月</h2>
@@ -133,6 +146,7 @@ async function restore(){
     </section>
     <aside class="sidebar">
       <section class="panel daily">
+        <SnowCap />
         <h2>{{ selectedHeading }}</h2>
         <p class="total">当日支出 <strong>{{ money(selectedTotal) }}</strong></p>
         <p v-if="!currentRows.length" class="muted empty">这天还没有流水。</p>
@@ -145,6 +159,7 @@ async function restore(){
         </ul>
       </section>
       <section class="panel compose">
+        <SnowCap />
         <form @submit.prevent="submit">
           <div class="segments" aria-label="流水类型"><button v-for="(label,kind) in types" :key="kind" type="button" :disabled="!active" :aria-pressed="draft.type===kind" @click="draft.type=kind as Kind">{{ label }}</button></div>
           <label v-if="editing">记账日期<input v-model="draft.date" type="date" :max="today" required></label>
@@ -157,7 +172,7 @@ async function restore(){
         <p v-if="issue" class="error" role="alert">{{ issue }}</p>
         <p v-if="notice" class="notice" role="status">{{ notice }}</p>
       </section>
-      <section class="panel check"><button data-testid="done" :disabled="!active||selected>today" :aria-pressed="isDone" @click="mark">{{ isDone?'✓ 已对账 · 撤销标记':'今天记完了' }}</button></section>
+      <section class="panel check"><SnowCap variant="slim" /><button data-testid="done" :disabled="!active||selected>today" :aria-pressed="isDone" @click="mark">{{ isDone?'✓ 已对账 · 撤销标记':'今天记完了' }}</button></section>
     </aside>
   </main>
   <div v-if="restoreCandidate" class="overlay" role="dialog" aria-modal="true" aria-label="恢复备份">
