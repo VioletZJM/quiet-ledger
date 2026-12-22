@@ -5,8 +5,18 @@ import type { Store } from '../../data/store'
 import SnowOverlay from '../theme/SnowOverlay.vue'
 import SnowCap from '../theme/SnowCap.vue'
 import { useTheme } from '../theme/useTheme'
+import UpdateModal from '../update/UpdateModal.vue'
+import { APP_VERSION, checkForUpdate, type UpdateCheckResult } from '../update/checker'
 const props=defineProps<{store:Store;now?:Date;preview?:boolean}>()
 const { currentTheme, effectsEnabled, cycleTheme, toggleEffects } = useTheme()
+const updateOpen=ref(false), updateChecking=ref(false), updateResult=ref<UpdateCheckResult|null>(null)
+async function runUpdateCheck(){
+  updateOpen.value=true
+  if(updateChecking.value) return
+  updateChecking.value=true
+  updateResult.value=null
+  try{updateResult.value=await checkForUpdate()}finally{updateChecking.value=false}
+}
 const today=localToday(props.now)
 const [initialYear,initialMonth]=today.split('-').map(Number)
 const year=ref(initialYear), month=ref(initialMonth), selected=ref(today)
@@ -117,13 +127,14 @@ async function restore(){
 <template>
   <SnowOverlay v-if="currentTheme.effect.kind === 'snow'" :enabled="effectsEnabled" :config="currentTheme.effect" />
   <header class="app-header">
-    <div class="title"><h1>记账本</h1><span v-if="preview" class="preview">浏览器预览 · 不保存真实账</span></div>
+    <div class="title"><h1>记账本</h1><span class="version-badge" data-testid="app-version">v{{ APP_VERSION }}</span><span v-if="preview" class="preview">浏览器预览 · 不保存真实账</span></div>
     <div class="toolbar">
       <div class="theme-controls" role="group" aria-label="外观主题">
         <button type="button" class="theme-chip" data-testid="theme-toggle" :title="`切换主题（当前：${currentTheme.label}）`" @click="cycleTheme">{{ currentTheme.icon }} {{ currentTheme.shortLabel }}</button>
         <button v-if="currentTheme.effect.kind !== 'none'" type="button" class="theme-chip" data-testid="effects-toggle" :aria-pressed="effectsEnabled" :title="effectsEnabled ? '隐藏飘雪特效' : '开启飘雪特效'" @click="toggleEffects">❄ {{ effectsEnabled ? '飘雪' : '关雪' }}</button>
       </div>
       <span class="tool-divider" aria-hidden="true"></span>
+      <button type="button" data-testid="check-update" :disabled="updateChecking" @click="runUpdateCheck">检查更新</button>
       <button :disabled="!active||preview" @click="exportBackup">导出备份</button><button :disabled="!active||preview" @click="fileInput?.click()">恢复备份</button><input ref="fileInput" type="file" accept=".json,application/json" hidden @change="chooseFile">
     </div>
   </header>
@@ -175,6 +186,7 @@ async function restore(){
       <section class="panel check"><SnowCap variant="slim" /><button data-testid="done" :disabled="!active||selected>today" :aria-pressed="isDone" @click="mark">{{ isDone?'✓ 已对账 · 撤销标记':'今天记完了' }}</button></section>
     </aside>
   </main>
+  <UpdateModal v-if="updateOpen" :checking="updateChecking" :result="updateResult" @close="updateOpen=false" @recheck="runUpdateCheck" />
   <div v-if="restoreCandidate" class="overlay" role="dialog" aria-modal="true" aria-label="恢复备份">
     <div class="panel confirm">
       <h2>确认恢复备份</h2><p>{{ restoreCandidate.name }}：{{ restoreCandidate.data.entries.length }} 笔流水，{{ restoreRange }}。</p>

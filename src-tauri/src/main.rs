@@ -4,6 +4,7 @@ use std::{
     fs::{self, OpenOptions},
     io::Write,
     path::PathBuf,
+    process::Command,
     sync::{Mutex, MutexGuard},
 };
 use tauri::{Manager, State};
@@ -70,6 +71,27 @@ fn ledger_restore(state: State<'_, Ledger>, raw: String, confirmed: bool) -> Rep
     db.restore(&incoming).map_err(err)?;
     db.snapshot().map_err(err)
 }
+#[tauri::command]
+fn open_release_url(url: String) -> Reply<()> {
+    let valid_prefix = url.starts_with("https://github.com/VioletZJM/quiet-ledger/");
+    let valid_chars = url
+        .chars()
+        .all(|c| c.is_ascii_alphanumeric() || "-._~:/?#[]@!$'()*+,;=%".contains(c));
+    if !valid_prefix || !valid_chars {
+        return Err("仅允许打开本项目的 GitHub Release 页面".into());
+    }
+    #[cfg(target_os = "windows")]
+    let status = Command::new("cmd").args(["/C", "start", "", &url]).status();
+    #[cfg(target_os = "macos")]
+    let status = Command::new("open").arg(&url).status();
+    #[cfg(all(unix, not(target_os = "macos")))]
+    let status = Command::new("xdg-open").arg(&url).status();
+    match status {
+        Ok(s) if s.success() => Ok(()),
+        Ok(s) => Err(format!("无法打开浏览器（退出码：{s}）")),
+        Err(e) => Err(format!("无法打开浏览器：{e}")),
+    }
+}
 fn main() {
     tauri::Builder::default()
         .plugin(tauri_plugin_fs::init())
@@ -89,7 +111,8 @@ fn main() {
             ledger_delete,
             ledger_mark,
             backup_preview,
-            ledger_restore
+            ledger_restore,
+            open_release_url
         ])
         .run(tauri::generate_context!())
         .expect("无法启动本地账本");
