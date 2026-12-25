@@ -164,7 +164,8 @@ function mistId(corner: CornerId) {
         <mask :id="maskId(corner.id)">
           <rect width="140" height="140" :fill="`url(#${maskGradId(corner.id)})`" />
         </mask>
-        <filter :id="filterId(corner.id)" x="0%" y="0%" width="100%" height="100%">
+        <!-- The radial mask above is fully transparent beyond 70% on either axis. -->
+        <filter :id="filterId(corner.id)" x="0%" y="0%" width="70%" height="70%">
           <feTurbulence type="fractalNoise" baseFrequency="1.05" numOctaves="3" :seed="Math.round(props.seed * 13 + corner.intensity * 7)" result="noise" />
           <feColorMatrix
             type="matrix"

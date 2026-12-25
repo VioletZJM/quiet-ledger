@@ -28,7 +28,11 @@ let ctx: CanvasRenderingContext2D | null = null
 let rafId: number | null = null
 let width = 0
 let height = 0
-let lastTime = 0
+const frameInterval = 1000 / 30
+const pixelBudget = 2_000_000
+let lastTime: number | null = null
+let nextFrame = 0
+let focused = false
 let windTarget = 0
 let windCurrent = 0
 let flakes: Flake[] = []
@@ -70,14 +74,15 @@ function syncFlakeCount() {
 function resize() {
   const canvas = canvasRef.value
   if (!canvas || !ctx) return
-  const dpr = Math.min(window.devicePixelRatio || 1, 2)
   width = window.innerWidth
   height = window.innerHeight
-  canvas.width = Math.max(1, Math.floor(width * dpr))
-  canvas.height = Math.max(1, Math.floor(height * dpr))
-  canvas.style.width = `${width}px`
-  canvas.style.height = `${height}px`
-  ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
+  // Only the decorative layer trades resolution for a bounded raster cost.
+  const scale = Math.min(window.devicePixelRatio || 1, 1.5, Math.sqrt(pixelBudget / Math.max(1, width * height)))
+  const w = Math.max(1, Math.floor(width * scale))
+  const h = Math.max(1, Math.floor(height * scale))
+  if (canvas.width !== w) canvas.width = w
+  if (canvas.height !== h) canvas.height = h
+  ctx.setTransform(w / Math.max(1, width), 0, 0, h / Math.max(1, height), 0, 0)
   syncFlakeCount()
 }
 
@@ -91,31 +96,32 @@ function drawCrystal(target: CanvasRenderingContext2D, flake: Flake) {
   target.lineCap = 'round'
   const arm = flake.r * 1.45
   const branch = arm * 0.42
+  target.beginPath()
   for (let i = 0; i < 6; i++) {
     target.rotate(Math.PI / 3)
-    target.beginPath()
     target.moveTo(0, 0)
     target.lineTo(0, -arm)
     target.moveTo(0, -arm * 0.58)
     target.lineTo(-branch * 0.6, -arm * 0.8)
     target.moveTo(0, -arm * 0.58)
     target.lineTo(branch * 0.6, -arm * 0.8)
-    target.stroke()
   }
+  target.stroke()
   target.restore()
 }
 
-function clearCanvas() {
-  if (!ctx) return
-  ctx.clearRect(0, 0, width, height)
-}
-
 function frame(now: number) {
-  if (!ctx || !props.enabled || document.hidden) {
+  if (!ctx || !focused || document.hidden) {
     rafId = null
     return
   }
-  const dt = lastTime ? Math.min(0.05, (now - lastTime) / 1000) : 0.016
+  rafId = window.requestAnimationFrame(frame)
+  // Keep the cadence across fractional refresh intervals without catching up after stalls.
+  if (now + 0.5 < nextFrame) return
+  nextFrame = lastTime === null || now - nextFrame >= frameInterval
+    ? now + frameInterval
+    : nextFrame + frameInterval
+  const dt = lastTime === null ? 0 : Math.min(0.1, (now - lastTime) / 1000)
   lastTime = now
   windCurrent += (windTarget - windCurrent) * Math.min(1, dt * 1.8)
   ctx.clearRect(0, 0, width, height)
@@ -137,22 +143,19 @@ function frame(now: number) {
     if (f.crystal) {
       drawCrystal(ctx, f)
     } else {
-      ctx.save()
       ctx.globalAlpha = f.alpha
       ctx.fillStyle = props.config.colors[f.colorIdx % props.config.colors.length]
       ctx.beginPath()
       ctx.arc(f.x, f.y, f.r, 0, Math.PI * 2)
       ctx.fill()
-      ctx.restore()
     }
   }
-
-  rafId = window.requestAnimationFrame(frame)
 }
 
 function startLoop() {
-  if (!ctx || !props.enabled || document.hidden || rafId !== null) return
-  lastTime = 0
+  if (!ctx || !props.enabled || !focused || document.hidden || rafId !== null) return
+  lastTime = null
+  nextFrame = 0
   rafId = window.requestAnimationFrame(frame)
 }
 
@@ -161,7 +164,6 @@ function stopLoop() {
     window.cancelAnimationFrame(rafId)
     rafId = null
   }
-  lastTime = 0
 }
 
 function handlePointerMove(event: PointerEvent) {
@@ -170,21 +172,52 @@ function handlePointerMove(event: PointerEvent) {
   windTarget = Math.max(-1, Math.min(1, ratio * 2))
 }
 
+function handleFocus() {
+  focused = true
+  startLoop()
+}
+
+function handleBlur() {
+  focused = false
+  stopLoop()
+}
+
 function handleVisibilityChange() {
-  if (document.hidden) stopLoop()
-  else if (props.enabled) startLoop()
+  focused = document.hasFocus()
+  if (document.hidden || !focused) stopLoop()
+  else startLoop()
+}
+
+function activate() {
+  const canvas = canvasRef.value
+  if (!canvas) return
+  ctx = canvas.getContext('2d')
+  if (!ctx) return
+  resize()
+  window.addEventListener('resize', resize, { passive: true })
+  window.addEventListener('pointermove', handlePointerMove, { passive: true })
+  window.addEventListener('focus', handleFocus)
+  window.addEventListener('blur', handleBlur)
+  document.addEventListener('visibilitychange', handleVisibilityChange)
+  handleVisibilityChange()
+}
+
+function deactivate() {
+  stopLoop()
+  window.removeEventListener('resize', resize)
+  window.removeEventListener('pointermove', handlePointerMove)
+  window.removeEventListener('focus', handleFocus)
+  window.removeEventListener('blur', handleBlur)
+  document.removeEventListener('visibilitychange', handleVisibilityChange)
+  if (ctx) ctx.canvas.width = 0
+  ctx = null
 }
 
 watch(
   () => props.enabled,
   enabled => {
-    if (enabled) {
-      syncFlakeCount()
-      startLoop()
-    } else {
-      stopLoop()
-      clearCanvas()
-    }
+    if (enabled) activate()
+    else deactivate()
   },
 )
 
@@ -192,28 +225,15 @@ watch(
   () => props.config,
   () => {
     flakes = []
-    if (width && height) syncFlakeCount()
+    if (ctx) syncFlakeCount()
   },
 )
 
 onMounted(() => {
-  const canvas = canvasRef.value
-  if (!canvas || typeof canvas.getContext !== 'function') return
-  ctx = canvas.getContext('2d')
-  if (!ctx) return
-  resize()
-  window.addEventListener('resize', resize, { passive: true })
-  window.addEventListener('pointermove', handlePointerMove, { passive: true })
-  document.addEventListener('visibilitychange', handleVisibilityChange)
-  if (props.enabled) startLoop()
+  if (props.enabled) activate()
 })
 
-onBeforeUnmount(() => {
-  stopLoop()
-  window.removeEventListener('resize', resize)
-  window.removeEventListener('pointermove', handlePointerMove)
-  document.removeEventListener('visibilitychange', handleVisibilityChange)
-})
+onBeforeUnmount(deactivate)
 </script>
 
 <template>

@@ -53,3 +53,11 @@
   --chip-active-border: rgba(124, 183, 240, 0.55);
   --chip-active-text: #d7ebff;
 }
+
+/* Only the smooth page gradient sits behind these panels. Keep the dialog blur. */
+:root[data-theme='winter-dark'] .layout .panel {
+  --panel-blur: none;
+  --panel-bg: rgba(13, 19, 29, 0.72);
+  /* Preserve panel compositing and text rasterization without sampling the backdrop. */
+  transform: translateZ(0);
+}

@@ -2422,7 +2422,7 @@ dependencies = [
 
 [[package]]
 name = "quiet-ledger"
-version = "0.1.0"
+version = "0.3.2"
 dependencies = [
  "ledger-db",
  "serde_json",

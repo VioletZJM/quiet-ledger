@@ -7,7 +7,7 @@ test('版本号解析与比较', () => {
   expect(compareVersions('0.4.0', '0.3.0')).toBe(1)
   expect(compareVersions('v0.3.0', '0.3.0')).toBe(0)
   expect(compareVersions('0.2.9', '0.3.0')).toBe(-1)
-  expect(APP_VERSION).toBe('0.3.0')
+  expect(APP_VERSION).toBe('0.3.2')
 })
 
 test('检测到更高版本时返回更新详情', async () => {
